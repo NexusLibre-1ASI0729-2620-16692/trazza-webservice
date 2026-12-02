@@ -36,6 +36,13 @@ public class IotDevice {
     protected IotDevice() {
     }
 
+    /** New device in stock, available to be lent to a truck. */
+    public IotDevice(Long id, String serialNumber) {
+        this.id = id;
+        this.serialNumber = serialNumber;
+        this.status = IotDeviceStatus.AVAILABLE;
+    }
+
     public void loanTo(Long vehicleId, Instant now) {
         status = IotDeviceStatus.LOANED;
         assignedVehicleId = vehicleId;
