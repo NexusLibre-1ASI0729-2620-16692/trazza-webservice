@@ -7,6 +7,8 @@ import com.trazza.trazzawebservice.matchmaking.application.internal.MatchmakingV
 import com.trazza.trazzawebservice.matchmaking.domain.model.aggregates.MatchProposal;
 import com.trazza.trazzawebservice.matchmaking.domain.model.aggregates.ReturnRoute;
 import com.trazza.trazzawebservice.matchmaking.domain.model.aggregates.ShipmentRequest;
+import com.trazza.trazzawebservice.matchmaking.domain.model.queries.SearchOpenShipmentsQuery;
+import com.trazza.trazzawebservice.matchmaking.domain.model.queries.SearchReturnRoutesQuery;
 import com.trazza.trazzawebservice.matchmaking.domain.model.valueobjects.ReturnRouteStatus;
 import com.trazza.trazzawebservice.matchmaking.domain.model.valueobjects.ShipmentRequestStatus;
 import com.trazza.trazzawebservice.matchmaking.domain.services.MatchProposalView;
@@ -170,6 +172,64 @@ public class MatchmakingQueryServiceImpl implements MatchmakingQueryService {
             return new MessageView(message, sender == null ? null : sender.publicId(),
                     sender == null ? "" : sender.fullName(), Objects.equals(message.getSenderUserId(), userId));
         }).toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ReturnRouteView> searchReturnRoutes(SearchReturnRoutesQuery query) {
+        var routes = returnRouteRepository.findByStatusAndDepartureAtBetween(ReturnRouteStatus.PUBLISHED,
+                query.pickupFrom().minus(MatchingRules.EARLY_DEPARTURE), query.pickupUntil());
+        return viewBuilder.buildRoutes(routes.stream()
+                .filter(route -> route.getOrigin().distanceTo(query.pickup()) <= query.maxDistanceKm())
+                .filter(route -> route.getDestination().distanceTo(query.delivery()) <= query.maxDistanceKm())
+                .sorted(Comparator.comparing(ReturnRoute::getDepartureAt))
+                .toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Result<List<MatchProposalView>> listRouteProposals(Long userId, UUID routeId) {
+        var carrierProfileId = iamContextFacade.findCarrierProfileId(userId).orElse(null);
+        var route = returnRouteRepository.findByPublicId(routeId).orElse(null);
+        if (route == null || !Objects.equals(route.getCarrierProfileId(), carrierProfileId))
+            return Result.failure(CommandError.notFound("route-not-found"));
+        return Result.success(viewBuilder.buildProposals(
+                matchProposalRepository.findByReturnRouteIdInOrderByCreatedAtDesc(List.of(route.getId()))));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Result<ShipmentRequestView> getShipment(Long userId, UUID shipmentId) {
+        var shipment = shipmentRequestRepository.findByPublicId(shipmentId).orElse(null);
+        if (shipment == null) return Result.failure(CommandError.notFound("shipment-not-found"));
+        var merchantProfileId = iamContextFacade.findMerchantProfileId(userId).orElse(null);
+        var isOwner = Objects.equals(shipment.getMerchantProfileId(), merchantProfileId);
+        var isBrowsingCarrier = shipment.getStatus() == ShipmentRequestStatus.OPEN
+                && iamContextFacade.findCarrierProfileId(userId).isPresent();
+        if (!isOwner && !isBrowsingCarrier) return Result.failure(CommandError.notFound("shipment-not-found"));
+        return Result.success(viewBuilder.buildShipment(shipment));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ShipmentRequestView> searchOpenShipments(SearchOpenShipmentsQuery query) {
+        return viewBuilder.buildShipments(openShipments().stream()
+                .filter(shipment -> shipment.getPickup().distanceTo(query.origin()) <= query.maxDistanceKm())
+                .filter(shipment -> shipment.getDelivery().distanceTo(query.destination()) <= query.maxDistanceKm())
+                .filter(shipment -> MatchingRules.fitsSchedule(query.departureAt(), shipment.getPickupFrom(),
+                        shipment.getPickupUntil()))
+                .toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Result<List<MatchProposalView>> listShipmentProposals(Long userId, UUID shipmentId) {
+        var merchantProfileId = iamContextFacade.findMerchantProfileId(userId).orElse(null);
+        var shipment = shipmentRequestRepository.findByPublicId(shipmentId).orElse(null);
+        if (shipment == null || !Objects.equals(shipment.getMerchantProfileId(), merchantProfileId))
+            return Result.failure(CommandError.notFound("shipment-not-found"));
+        return Result.success(viewBuilder.buildProposals(
+                matchProposalRepository.findByShipmentRequestIdInOrderByCreatedAtDesc(List.of(shipment.getId()))));
     }
 
     private List<ShipmentRequest> openShipments() {

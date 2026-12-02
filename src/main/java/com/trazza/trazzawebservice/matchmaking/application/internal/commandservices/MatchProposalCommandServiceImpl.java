@@ -12,6 +12,7 @@ import com.trazza.trazzawebservice.matchmaking.domain.model.commands.AcceptMatch
 import com.trazza.trazzawebservice.matchmaking.domain.model.commands.CancelMatchProposalCommand;
 import com.trazza.trazzawebservice.matchmaking.domain.model.commands.CreateMatchProposalCommand;
 import com.trazza.trazzawebservice.matchmaking.domain.model.commands.RejectMatchProposalCommand;
+import com.trazza.trazzawebservice.matchmaking.domain.model.commands.MarkMessagesReadCommand;
 import com.trazza.trazzawebservice.matchmaking.domain.model.commands.SendMessageCommand;
 import com.trazza.trazzawebservice.matchmaking.domain.model.valueobjects.MatchProposalStatus;
 import com.trazza.trazzawebservice.matchmaking.domain.model.valueobjects.ShipmentRequestStatus;
@@ -155,6 +156,23 @@ public class MatchProposalCommandServiceImpl implements MatchProposalCommandServ
         var sender = iamContextFacade.findContact(command.userId()).orElse(null);
         return Result.success(new MessageView(message, sender == null ? null : sender.publicId(),
                 sender == null ? "" : sender.fullName(), true));
+    }
+
+    @Override
+    @Transactional
+    public Result<Integer> handle(MarkMessagesReadCommand command) {
+        var proposal = matchProposalRepository.findByPublicId(command.matchProposalId()).orElse(null);
+        if (proposal == null || !viewBuilder.findParticipants(proposal).includes(command.userId()))
+            return Result.failure(CommandError.notFound("proposal-not-found"));
+
+        var now = Instant.now();
+        var unread = messageRepository.findByMatchProposalIdOrderBySentAt(proposal.getId()).stream()
+                .filter(message -> !Objects.equals(message.getSenderUserId(), command.userId()))
+                .filter(message -> message.getReadAt() == null)
+                .toList();
+        unread.forEach(message -> message.markRead(now));
+        messageRepository.saveAll(unread);
+        return Result.success(unread.size());
     }
 
     private Result<MatchProposalView> accept(AcceptMatchProposalCommand command) {
