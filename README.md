@@ -20,11 +20,11 @@ This repository is the RESTful back-end of Trazza: a **Spring Boot 4 + Java 21**
 
 | Bounded context | Package | Main aggregates |
 |:--|:--|:--|
-| IAM & Profiles | `iam` | `User`, `IdentityVerification`, `Vehicle`, `Driver`, `SavedAddress` |
+| IAM & Profiles | `iam` | `User`, `CarrierProfile`, `MerchantProfile`, `IdentityVerification`, `Vehicle`, `Driver`, `SavedAddress` |
 | Matchmaking & Routing | `matchmaking` | `ReturnRoute`, `ShipmentRequest`, `MatchProposal`, `Message` |
 | Service Execution & Monitoring | `execution` | `Trip`, `TrackingPoint`, `DeviationAlert`, `Incident`, `IotDevice` |
 | Payment & Billing | `billing` | `Plan`, `Subscription`, `FreightSettlement`, `CancellationCompensation` |
-| Loyalty & Reputation | `reputation` | `Rating`, loyalty ledger |
+| Loyalty & Reputation | `reputation` | `Rating`, `LoyaltyPointEntry` |
 | Shared Kernel | `shared` | `Result`, `CommandError`, `Money`, `GeoLocation`, web and OpenAPI configuration |
 
 Each bounded context is split into `domain`, `application`, `infrastructure` and `interfaces` (REST controllers, resources and assemblers, plus the ACL facades other contexts use).
