@@ -27,7 +27,7 @@ import java.util.Locale;
 
 /**
  * Web conventions shared by every bounded context: CORS for the web application, request culture from
- * {@code Accept-Language} (en, es) and UTC date-times written as {@code yyyy-MM-ddTHH:mm:ss.SSSZ}.
+ * {@code Accept-Language} (en-US by default and es-419; en, es and es-PE are still accepted) and UTC date-times written as {@code yyyy-MM-ddTHH:mm:ss.SSSZ}.
  */
 @Configuration
 public class WebConfiguration implements WebMvcConfigurer {
@@ -51,9 +51,9 @@ public class WebConfiguration implements WebMvcConfigurer {
     @Bean
     public LocaleResolver localeResolver() {
         var resolver = new AcceptHeaderLocaleResolver();
-        resolver.setSupportedLocales(List.of(Locale.ENGLISH, Locale.forLanguageTag("es"), Locale.forLanguageTag("es-PE"),
-                Locale.forLanguageTag("en-US")));
-        resolver.setDefaultLocale(Locale.ENGLISH);
+        resolver.setSupportedLocales(List.of(Locale.forLanguageTag("en-US"), Locale.forLanguageTag("es-419"),
+                Locale.ENGLISH, Locale.forLanguageTag("es"), Locale.forLanguageTag("es-PE")));
+        resolver.setDefaultLocale(Locale.forLanguageTag("en-US"));
         return resolver;
     }
 
