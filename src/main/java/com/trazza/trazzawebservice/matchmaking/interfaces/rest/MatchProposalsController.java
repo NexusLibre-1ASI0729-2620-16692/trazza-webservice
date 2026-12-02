@@ -6,6 +6,7 @@ import com.trazza.trazzawebservice.iam.infrastructure.authorization.Authorize;
 import com.trazza.trazzawebservice.matchmaking.domain.model.commands.AcceptMatchProposalCommand;
 import com.trazza.trazzawebservice.matchmaking.domain.model.commands.CancelMatchProposalCommand;
 import com.trazza.trazzawebservice.matchmaking.domain.model.commands.CreateMatchProposalCommand;
+import com.trazza.trazzawebservice.matchmaking.domain.model.commands.MarkMessagesReadCommand;
 import com.trazza.trazzawebservice.matchmaking.domain.model.commands.RejectMatchProposalCommand;
 import com.trazza.trazzawebservice.matchmaking.domain.model.commands.SendMessageCommand;
 import com.trazza.trazzawebservice.matchmaking.domain.services.MatchProposalCommandService;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
 import java.util.UUID;
 
 /** Single offers (no counter-offers) and the temporary chat between carrier and merchant. */
@@ -104,5 +106,12 @@ public class MatchProposalsController {
                                               @RequestBody SendMessageResource resource) {
         return results.created(commandService.handle(new SendMessageCommand(user.id(), proposalId, resource.content())),
                 MatchmakingResourceAssembler::toResource);
+    }
+
+    @PostMapping("/{proposalId}/messages/read")
+    @Operation(summary = "Mark the other participant's messages as read")
+    public ResponseEntity<Object> markMessagesRead(AuthenticatedUser user, @PathVariable UUID proposalId) {
+        return results.ok(commandService.handle(new MarkMessagesReadCommand(user.id(), proposalId)),
+                marked -> Map.of("marked", marked));
     }
 }
