@@ -9,7 +9,9 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -33,8 +35,22 @@ public class GlobalExceptionHandler {
         return assembler.toResponse(HttpStatus.BAD_REQUEST, "InvalidModelStateTitle", "invalid-request");
     }
 
-    /** A path segment that is not a UUID or a number does not match any resource. */
-    @ExceptionHandler({MethodArgumentTypeMismatchException.class, NoResourceFoundException.class})
+    /** A required query parameter is missing. */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<Object> handleMissingParameter(Exception exception) {
+        return assembler.toResponse(HttpStatus.BAD_REQUEST, "InvalidModelStateTitle", "invalid-request");
+    }
+
+    /** A query parameter with the wrong type is a bad request; a path segment with the wrong type matches no resource. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Object> handleTypeMismatch(MethodArgumentTypeMismatchException exception) {
+        if (exception.getParameter().hasParameterAnnotation(RequestParam.class))
+            return assembler.toResponse(HttpStatus.BAD_REQUEST, "InvalidModelStateTitle", "invalid-request");
+        return handleNotFound(exception);
+    }
+
+    /** The requested resource does not exist. */
+    @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<Object> handleNotFound(Exception exception) {
         return assembler.toResponse(HttpStatus.NOT_FOUND, "ErrorTitleNotFound", "not-found");
     }
